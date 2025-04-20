@@ -35,9 +35,11 @@ public class RhubarbServiceImpl implements RhubarbService {
         return getObservableForLipsyncProcess(rhubarbDTO.getSourceUuid(),
                 rhubarbDTO.getSourceInputPath(),
                 rhubarbDTO.getDestinationOuputPath(),
-                this.rhubarbDir,
+                getRhubarbDir(),
                 rhubarbDTO.getSpokenTextHint());
     }
+
+
 
     private Observable<String> getObservableForLipsyncProcess(String uuid,
                                                               String sourceDir,
@@ -120,5 +122,12 @@ public class RhubarbServiceImpl implements RhubarbService {
                 emitter.onComplete();
             }
         });
+    }
+
+    private String getRhubarbDir() {
+        if(this.rhubarbDir.contains("Development")){
+            return System.getProperty("user.home") + this.rhubarbDir;
+        }
+        return this.rhubarbDir;
     }
 }
