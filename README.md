@@ -5,7 +5,7 @@ Quarkus 3 + Java 17 version of the lipsync conversion microservice. The service 
 ## Local build
 
 ```sh
-export JAVA_HOME=/Users/franskramer/Library/Java/JavaVirtualMachines/temurin-17.0.13/Contents/Home
+export JAVA_HOME=/opt/homebrew/Cellar/openjdk@17/17.0.19/libexec/openjdk.jdk/Contents/Home
 ./gradlew clean build
 ```
 
@@ -16,7 +16,7 @@ The service runs on `http://localhost:9280`.
 Run Quarkus Java webapp
 
 ```sh
-export JAVA_HOME=/Users/franskramer/Library/Java/JavaVirtualMachines/temurin-17.0.13/Contents/Home
+export JAVA_HOME=/opt/homebrew/Cellar/openjdk@17/17.0.19/libexec/openjdk.jdk/Contents/Home
 ./gradlew --console=plain quarkusDev -Ddebug=5006 -Dquarkus.http.port=9180
 ```
 

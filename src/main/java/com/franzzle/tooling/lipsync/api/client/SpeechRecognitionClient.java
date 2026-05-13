@@ -1,5 +1,6 @@
 package com.franzzle.tooling.lipsync.api.client;
 
+import io.smallrye.mutiny.Uni;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -18,9 +19,9 @@ public interface SpeechRecognitionClient {
     @POST
     @Consumes(MediaType.MULTIPART_FORM_DATA)
     @Produces(MediaType.TEXT_PLAIN)
-    String transcribe(@RestForm("audio_file") File audioFile,
-                      @QueryParam("task") String task,
-                      @QueryParam("language") String language,
-                      @QueryParam("encode") boolean encode,
-                      @QueryParam("output") String output);
+    Uni<String> transcribe(@RestForm("audio_file") File audioFile,
+                           @QueryParam("task") String task,
+                           @QueryParam("language") String language,
+                           @QueryParam("encode") boolean encode,
+                           @QueryParam("output") String output);
 }

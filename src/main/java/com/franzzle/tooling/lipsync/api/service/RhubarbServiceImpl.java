@@ -6,18 +6,19 @@ import org.apache.commons.exec.CommandLine;
 import org.apache.commons.exec.DefaultExecutor;
 import org.apache.commons.exec.ExecuteException;
 import org.apache.commons.exec.ExecuteWatchdog;
+import org.apache.commons.exec.LogOutputStream;
 import org.apache.commons.exec.PumpStreamHandler;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
-import java.io.*;
+import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.HashMap;
-import java.util.concurrent.CountDownLatch;
+import java.util.Map;
 
 @ApplicationScoped
 public class RhubarbServiceImpl implements RhubarbService {
@@ -72,7 +73,7 @@ public class RhubarbServiceImpl implements RhubarbService {
                         jsonDestinationDir.mkdirs();
                     }
 
-                    HashMap substitionMapToBuild = new HashMap();
+                    Map<String, File> substitionMapToBuild = new HashMap<>();
                     if (optionalTextWavRepresents != null) {
                         final File textFileThatRepresentsWav = new File(sourceDir, String.format("%s.txt", uuid));
                         final Path pathToTextRepresentingWav = Paths.get(textFileThatRepresentsWav.toURI());
@@ -97,23 +98,13 @@ public class RhubarbServiceImpl implements RhubarbService {
                     final ExecuteWatchdog watchdog = new ExecuteWatchdog(FOUR_MINUTES);
                     executor.setWatchdog(watchdog);
 
-                    final PipedOutputStream processOutputStream = new PipedOutputStream();
-                    final PipedInputStream pipedInputStream = new PipedInputStream(processOutputStream);
-                    final PumpStreamHandler streamHandler = new PumpStreamHandler(processOutputStream);
-                    executor.setStreamHandler(streamHandler);
-                    CountDownLatch latch = new CountDownLatch(1);
-                    new Thread(() -> {
-                        try (final InputStreamReader in = new InputStreamReader(pipedInputStream);
-                            final BufferedReader reader = new BufferedReader(in)) {
-                            String line;
-                            while ((line = reader.readLine()) != null) {
-                                emitter.emit(line);
-                            }
-                            latch.countDown();
-                        } catch (IOException e) {
-                            throw new RuntimeException(e);
+                    final PumpStreamHandler streamHandler = new PumpStreamHandler(new LogOutputStream() {
+                        @Override
+                        protected void processLine(String line, int logLevel) {
+                            emitter.emit(line);
                         }
-                    }).start();
+                    });
+                    executor.setStreamHandler(streamHandler);
 
                     try {
                         executor.execute(cmdLine);
@@ -125,8 +116,6 @@ public class RhubarbServiceImpl implements RhubarbService {
                         return;
                     }
                     try {
-                        latch.await();
-                        processOutputStream.close();
                         emitter.complete();
                     } catch (Exception e) {
                         emitter.fail(e);

@@ -2,6 +2,7 @@ package com.franzzle.tooling.lipsync.api.openapi;
 
 import com.franzzle.tooling.lipsync.api.client.SpeechRecognitionClient;
 import com.franzzle.tooling.lipsync.api.service.ConvertedService;
+import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.POST;
@@ -26,20 +27,17 @@ public class SpeechRecognitionApiImpl {
     @POST
     @Path("/transcribe/{uuid}")
     @Operation(summary = "Transcribe")
-    public Response transcribeAudio(@PathParam("uuid") String uuid) {
-        try {
-            String response = speechRecognitionClient.transcribe(
+    public Uni<Response> transcribeAudio(@PathParam("uuid") String uuid) {
+        return speechRecognitionClient.transcribe(
                     convertedService.getResultingWavInput(String.format("%s.wav", uuid)).toFile(),
                     "transcribe",
                     "en",
                     true,
                     "txt"
-            );
-            return Response.ok(response).build();
-        } catch (Exception e) {
-            return Response.status(Response.Status.BAD_REQUEST)
+            )
+            .onItem().transform(response -> Response.ok(response).build())
+            .onFailure().recoverWithItem(() -> Response.status(Response.Status.BAD_REQUEST)
                     .entity("Error processing the request.")
-                    .build();
-        }
+                    .build());
     }
 }

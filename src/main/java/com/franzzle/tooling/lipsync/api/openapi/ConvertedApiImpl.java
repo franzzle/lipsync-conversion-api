@@ -2,6 +2,7 @@ package com.franzzle.tooling.lipsync.api.openapi;
 
 import com.franzzle.tooling.lipsync.api.model.Convertables;
 import com.franzzle.tooling.lipsync.api.service.ConvertedService;
+import io.smallrye.common.annotation.Blocking;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.DELETE;
@@ -27,6 +28,7 @@ public class ConvertedApiImpl {
 
     @GET
     @Operation(summary = "Get a list of converted")
+    @Blocking
     public Convertables listConverted() {
         return convertedService.listConverted();
     }
@@ -35,6 +37,7 @@ public class ConvertedApiImpl {
     @Path("/lipsync/{uuidFilename:.+}")
     @Produces(MediaType.APPLICATION_JSON)
     @Operation(summary = "Download Lipsync File")
+    @Blocking
     public Response downloadLipsyncFile(@PathParam("uuidFilename") String uuidFilename) throws IOException {
         return getResourceLipsyncResponseEntity(uuidFilename);
     }
@@ -43,6 +46,7 @@ public class ConvertedApiImpl {
     @Path("/wav/{uuidFilename:.+}")
     @Produces(MediaType.APPLICATION_OCTET_STREAM)
     @Operation(summary = "Download WAV File")
+    @Blocking
     public Response downloadWavsyncFile(@PathParam("uuidFilename") String uuidFilename) throws IOException {
         return getResourceWaveFileResponseEntity(uuidFilename);
     }
@@ -50,6 +54,7 @@ public class ConvertedApiImpl {
     @DELETE
     @Path("/{uuid}")
     @Operation(summary = "Remove WAV and json File")
+    @Blocking
     public void delete(@PathParam("uuid") String uuid) {
         convertedService.deleteResourcesForUuid(uuid);
     }

@@ -5,10 +5,12 @@ import com.franzzle.tooling.lipsync.api.error.UuidConversionException;
 import com.franzzle.tooling.lipsync.api.model.Convertable;
 import com.franzzle.tooling.lipsync.api.model.Convertables;
 import com.franzzle.tooling.lipsync.api.service.ConvertedService;
-import com.franzzle.tooling.lipsync.api.service.LipsyncConversionService;
+import com.franzzle.tooling.lipsync.api.service.ConversionEventAddresses;
 import com.franzzle.tooling.lipsync.api.sink.SinkWrapperRegistry;
 import com.franzzle.tooling.lipsync.api.util.FileUtilities;
 import com.franzzle.tooling.lipsync.api.validator.ValidUuid;
+import io.smallrye.common.annotation.Blocking;
+import io.vertx.mutiny.core.eventbus.EventBus;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
@@ -33,7 +35,6 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.*;
 import java.util.stream.Collectors;
-import java.util.concurrent.CompletableFuture;
 
 @Path("/conversion")
 @ApplicationScoped
@@ -45,9 +46,6 @@ public class ConvertableApiImpl {
     String storageDir;
 
     @Inject
-    LipsyncConversionService lipsyncConversionService;
-
-    @Inject
     FileUtilities fileUtilities;
 
     @Inject
@@ -56,9 +54,13 @@ public class ConvertableApiImpl {
     @Inject
     ConvertedService convertedService;
 
+    @Inject
+    EventBus eventBus;
+
     @POST
     @Consumes(MediaType.MULTIPART_FORM_DATA)
     @Operation(summary = "Upload a .wav file")
+    @Blocking
     public Convertable postFile(@RestForm("file") FileUpload fileUpload) throws IOException {
         final String uuid = UUID.randomUUID().toString().toUpperCase();
         final File wavStorageDir = getWavStorageDir();
@@ -82,6 +84,7 @@ public class ConvertableApiImpl {
     @DELETE
     @Path("/{uuid}")
     @Operation(summary = "Remove lipsync artifacts, wav and json")
+    @Blocking
     public void deleteLipsyncArtifacts(@Valid @ValidUuid @PathParam("uuid") String uuid) {
         convertedService.deleteResourcesForUuid(uuid);
     }
@@ -93,7 +96,7 @@ public class ConvertableApiImpl {
     public Convertable putConversion(@Valid @ValidUuid @PathParam("uuid") String uuid) {
         checkIfFileExists(uuid);
         sinkWrapperRegistry.getOrCreateSink(uuid);
-        CompletableFuture.runAsync(() -> lipsyncConversionService.convert(uuid));
+        eventBus.send(ConversionEventAddresses.CONVERSION_START, uuid);
 
         return new Convertable(uuid);
     }
@@ -123,6 +126,7 @@ public class ConvertableApiImpl {
 
     @GET
     @Operation(summary = "Get a list of convertables")
+    @Blocking
     public Convertables list() {
         return getConvertables();
     }
