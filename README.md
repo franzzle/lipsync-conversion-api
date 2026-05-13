@@ -39,6 +39,8 @@ docker build --no-cache -t franzzle/lipsync-conversion-api:0.1.1 .
 For ARM64:
 
 ```sh
+export JAVA_HOME=/Users/franskramer/Library/Java/JavaVirtualMachines/temurin-17.0.13/Contents/Home
+./gradlew clean build
 docker buildx create --use
 docker buildx build --platform linux/arm64 --load -t franzzle/lipsync-conversion-api:0.1.1 -f DockerfileM1 .
 ```
@@ -46,7 +48,9 @@ docker buildx build --platform linux/arm64 --load -t franzzle/lipsync-conversion
 ## Docker Compose
 
 ```sh
-docker-compose up lipsync
+export JAVA_HOME=/Users/franskramer/Library/Java/JavaVirtualMachines/temurin-17.0.13/Contents/Home
+./gradlew clean build
+docker compose up --build lipsync
 ```
 
 The compose file exposes the Quarkus service on port `9280` and the optional Whisper container on port `9000`.

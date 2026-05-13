@@ -4,7 +4,7 @@ LABEL maintainer="franzzle"
 RUN apt-get update && \
     apt-get install -y openjdk-17-jdk wget unzip
 
-RUN wget https://github.com/DanielSWolf/rhubarb-lip-sync/releases/download/v1.13.0/Rhubarb-Lip-Sync-1.13.0-Linux.zip -O /tmp/rhubarb.zip && \
+RUN wget https://github.com/DanielSWolf/rhubarb-lip-sync/releases/download/v1.14.0/Rhubarb-Lip-Sync-1.14.0-Linux.zip -O /tmp/rhubarb.zip && \
     unzip /tmp/rhubarb.zip -d /rhubarb
 
 COPY build/quarkus-app/ /deployments/

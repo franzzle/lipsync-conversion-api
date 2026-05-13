@@ -1,11 +1,13 @@
-version: '3.0'
 services:
   lipsync:
-    image: "lipsync-conversion-api:0.1.1"
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: "lipsync-conversion-api:latest"
     environment:
       WAV_STORAGE_DIR: /output/lipsyncwavs
       JSON_STORAGE_DIR: /output/lipsyncjsons
-      APP_RHUBARB_DIR: /rhubarb/Rhubarb-Lip-Sync-1.13.0-Linux
+      APP_RHUBARB_DIR: /rhubarb/Rhubarb-Lip-Sync-1.14.0-Linux
       JAVA_TOOL_OPTIONS: "-agentlib:jdwp=transport=dt_socket,address=*:5180,server=y,suspend=n"
     ports:
       - "9280:9280"
