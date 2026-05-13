@@ -13,7 +13,7 @@ The service runs on `http://localhost:9280`.
 
 ## Local dev mode
 
-Quarkus Gradle equivalent of `mvn quarkus:dev -Ddebug=5006 -Dquarkus.http.port=9180`:
+Run Quarkus Java webapp
 
 ```sh
 export JAVA_HOME=/Users/franskramer/Library/Java/JavaVirtualMachines/temurin-17.0.13/Contents/Home
