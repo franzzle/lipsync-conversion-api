@@ -19,7 +19,8 @@ public class ProgressLineParserTest {
         final ProgressLineParser progressLineParser = new ProgressLineParser();
         final ProgressLine progressLine = progressLineParser.parse(jsonText);
         Assertions.assertNotNull(progressLine);
-        Assertions.assertNotNull(progressLine.getValue());
+        Assertions.assertEquals("start", progressLine.getType());
+        Assertions.assertNotNull(progressLine.getLog());
     }
 
     @DisplayName("Progress lines and verify progress lines that are response from Rhubarb")
@@ -33,7 +34,4 @@ public class ProgressLineParserTest {
         Assertions.assertNotNull(progressLine);
         Assertions.assertNotNull(progressLine.getValue());
     }
-
-
-
 }

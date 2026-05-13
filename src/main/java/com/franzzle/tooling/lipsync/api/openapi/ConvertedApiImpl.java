@@ -2,57 +2,69 @@ package com.franzzle.tooling.lipsync.api.openapi;
 
 import com.franzzle.tooling.lipsync.api.model.Convertables;
 import com.franzzle.tooling.lipsync.api.service.ConvertedService;
-import com.franzzle.tooling.lipsync.api.util.FileUtilities;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.core.io.Resource;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.RestController;
-import reactor.core.publisher.Mono;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
-@RestController
-public class ConvertedApiImpl implements ConvertedApi{
-    @Autowired
-    private ConvertedService convertedService;
+import java.io.IOException;
+import java.nio.file.Files;
 
-    @Autowired
-    private FileUtilities fileUtilities;
+@Path("/converted")
+@ApplicationScoped
+@Tag(name = "converted", description = "API to handle and manage results of the converted resources")
+@Produces(MediaType.APPLICATION_JSON)
+public class ConvertedApiImpl {
+    @Inject
+    ConvertedService convertedService;
 
-    @Override
-    public Mono<Convertables> listConverted() {
-        return Mono.just(convertedService.listConverted());
+    @GET
+    @Operation(summary = "Get a list of converted")
+    public Convertables listConverted() {
+        return convertedService.listConverted();
     }
 
-    @Override
-    public ResponseEntity<Resource> downloadLipsyncFile(String uuidFilename) {
+    @GET
+    @Path("/lipsync/{uuidFilename:.+}")
+    @Produces(MediaType.APPLICATION_JSON)
+    @Operation(summary = "Download Lipsync File")
+    public Response downloadLipsyncFile(@PathParam("uuidFilename") String uuidFilename) throws IOException {
         return getResourceLipsyncResponseEntity(uuidFilename);
     }
 
-    @Override
-    public ResponseEntity<Resource> downloadWavsyncFile(String uuidFilename) {
+    @GET
+    @Path("/wav/{uuidFilename:.+}")
+    @Produces(MediaType.APPLICATION_OCTET_STREAM)
+    @Operation(summary = "Download WAV File")
+    public Response downloadWavsyncFile(@PathParam("uuidFilename") String uuidFilename) throws IOException {
         return getResourceWaveFileResponseEntity(uuidFilename);
     }
 
-    @Override
-    public void delete(String uuid) {
+    @DELETE
+    @Path("/{uuid}")
+    @Operation(summary = "Remove WAV and json File")
+    public void delete(@PathParam("uuid") String uuid) {
         convertedService.deleteResourcesForUuid(uuid);
     }
 
-    private ResponseEntity<Resource> getResourceLipsyncResponseEntity(String uuidFilename) {
-        return ResponseEntity.ok()
-                .contentType(MediaType.APPLICATION_JSON)
-                .header(HttpHeaders.CONTENT_DISPOSITION,
-                        String.format("attachment; filename=%s", uuidFilename))
-                .body(convertedService.getResultingLipSyncOutput(uuidFilename));
+    private Response getResourceLipsyncResponseEntity(String uuidFilename) throws IOException {
+        return Response.ok(Files.readAllBytes(convertedService.getResultingLipSyncOutput(uuidFilename)))
+                .type(MediaType.APPLICATION_JSON)
+                .header("Content-Disposition", String.format("attachment; filename=%s", uuidFilename))
+                .build();
     }
 
-    private ResponseEntity<Resource> getResourceWaveFileResponseEntity(String uuidFilename) {
-        return ResponseEntity.ok()
-                .contentType(MediaType.APPLICATION_OCTET_STREAM)
-                .header(HttpHeaders.CONTENT_DISPOSITION,
-                        String.format("attachment; filename=%s", uuidFilename))
-                .body(convertedService.getResultingWavInput(uuidFilename));
+    private Response getResourceWaveFileResponseEntity(String uuidFilename) throws IOException {
+        return Response.ok(Files.readAllBytes(convertedService.getResultingWavInput(uuidFilename)))
+                .type(MediaType.APPLICATION_OCTET_STREAM)
+                .header("Content-Disposition", String.format("attachment; filename=%s", uuidFilename))
+                .build();
     }
-
 }

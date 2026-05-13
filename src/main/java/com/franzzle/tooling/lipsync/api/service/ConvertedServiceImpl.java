@@ -3,45 +3,35 @@ package com.franzzle.tooling.lipsync.api.service;
 import com.franzzle.tooling.lipsync.api.model.Convertable;
 import com.franzzle.tooling.lipsync.api.model.Convertables;
 import com.franzzle.tooling.lipsync.api.util.FileUtilities;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.env.Environment;
-import org.springframework.core.io.Resource;
-import org.springframework.core.io.UrlResource;
-import org.springframework.stereotype.Component;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.io.File;
-import java.net.MalformedURLException;
-import java.net.URL;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
-@Component
+@ApplicationScoped
 public class ConvertedServiceImpl implements ConvertedService {
-    @Value("${lipsync.storage.dir:#{systemProperties['java.io.tmpdir']}/jsonStorageDir}")
-    private String jsonOutputDir;
+    @ConfigProperty(name = "lipsync.storage.dir", defaultValue = "${java.io.tmpdir}/jsonStorageDir")
+    String jsonOutputDir;
 
-    @Value("${wav.storage.dir:#{systemProperties['java.io.tmpdir']}/wavStorageDir}")
-    private String wavInputDir;
+    @ConfigProperty(name = "wav.storage.dir", defaultValue = "${java.io.tmpdir}/wavStorageDir")
+    String wavInputDir;
 
 
-    @Autowired
-    private Environment environment;
-
-    @Autowired
-    private FileUtilities fileUtilities;
+    @Inject
+    FileUtilities fileUtilities;
 
     @Override
     public Convertables listConverted() {
         final File jsonStorageDir = new File(jsonOutputDir);
-        if(!environment.containsProperty("lipsync.storage.dir")){
-            if(!jsonStorageDir.exists()) {
-                jsonStorageDir.mkdirs();
-            }
-            System.out.println(String.format("Setting default DIR : %s", jsonStorageDir));
+        if(!jsonStorageDir.exists()) {
+            jsonStorageDir.mkdirs();
         }
 
         final List<String> filenames =
@@ -62,26 +52,14 @@ public class ConvertedServiceImpl implements ConvertedService {
     }
 
     @Override
-    public Resource getResultingLipSyncOutput(String uuid) {
-        try {
-            File file = new File(new File(jsonOutputDir), uuid);
-            URL fileUrl = file.toURI().toURL();
-            return new UrlResource(fileUrl);
-        } catch (MalformedURLException e) {
-            throw new RuntimeException(e);
-        }
+    public Path getResultingLipSyncOutput(String uuid) {
+        return new File(new File(jsonOutputDir), uuid).toPath();
     }
 
 
     @Override
-    public Resource getResultingWavInput(String uuid) {
-        try {
-            File file = new File(new File(wavInputDir), uuid);
-            URL fileUrl = file.toURI().toURL();
-            return new UrlResource(fileUrl);
-        } catch (MalformedURLException e) {
-            throw new RuntimeException(e);
-        }
+    public Path getResultingWavInput(String uuid) {
+        return new File(new File(wavInputDir), uuid).toPath();
     }
 
     @Override

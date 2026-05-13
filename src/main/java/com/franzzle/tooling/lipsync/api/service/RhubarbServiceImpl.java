@@ -1,13 +1,14 @@
 package com.franzzle.tooling.lipsync.api.service;
 
 import com.franzzle.tooling.lipsync.api.service.model.RhubarbDTO;
-import io.reactivex.Observable;
-import io.reactivex.ObservableEmitter;
-import org.apache.commons.exec.*;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.env.Environment;
-import org.springframework.stereotype.Component;
+import io.smallrye.mutiny.Multi;
+import org.apache.commons.exec.CommandLine;
+import org.apache.commons.exec.DefaultExecutor;
+import org.apache.commons.exec.ExecuteException;
+import org.apache.commons.exec.ExecuteWatchdog;
+import org.apache.commons.exec.PumpStreamHandler;
+import jakarta.enterprise.context.ApplicationScoped;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -18,20 +19,17 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.concurrent.CountDownLatch;
 
-@Component
+@ApplicationScoped
 public class RhubarbServiceImpl implements RhubarbService {
     public static final int FOUR_MINUTES = 4 * 60 * 1000;
     public static final String TEMPORARY_WAVFILE_FOR_UUID = "temporaryWavfileForUuid";
     public static final String TEMPORARY_TEXT_FILE_REPRESENTING_WAV = "temporaryTextFileRepresentingWav";
 
-    @Autowired
-    private Environment environment;
-
-    @Value("${app.rhubarb.dir:/rhubarb}")
-    private String rhubarbDir;
+    @ConfigProperty(name = "app.rhubarb.dir", defaultValue = "/rhubarb")
+    String rhubarbDir;
 
     @Override
-    public Observable<String> wavTolipSync(RhubarbDTO rhubarbDTO) {
+    public Multi<String> wavTolipSync(RhubarbDTO rhubarbDTO) {
         return getObservableForLipsyncProcess(rhubarbDTO.getSourceUuid(),
                 rhubarbDTO.getSourceInputPath(),
                 rhubarbDTO.getDestinationOuputPath(),
@@ -41,70 +39,75 @@ public class RhubarbServiceImpl implements RhubarbService {
 
 
 
-    private Observable<String> getObservableForLipsyncProcess(String uuid,
-                                                              String sourceDir,
-                                                              String destDir,
-                                                              String rhubarbToolDir,
-                                                              String optionalTextWavRepresents) {
-        return Observable.create((ObservableEmitter<String> emitter) -> {
+    private Multi<String> getObservableForLipsyncProcess(String uuid,
+                                                         String sourceDir,
+                                                         String destDir,
+                                                         String rhubarbToolDir,
+                                                         String optionalTextWavRepresents) {
+        return Multi.createFrom().emitter(emitter -> {
             final String uuidWavFile = String.format("%s.wav", uuid);
             final File sourceFileDir = new File(sourceDir);
             if (sourceFileDir.isFile()) {
-                throw new RuntimeException(String.format("Given sourcedir %s is a file and not a directory", sourceFileDir.getAbsolutePath()));
+                emitter.fail(new RuntimeException(String.format("Given sourcedir %s is a file and not a directory", sourceFileDir.getAbsolutePath())));
+                return;
             }
 
             final File[] filesInSource = sourceFileDir.listFiles();
+            if (filesInSource == null) {
+                emitter.fail(new RuntimeException(String.format("No files found in source directory %s", sourceDir)));
+                return;
+            }
 
 
             boolean exists = Arrays.stream(filesInSource)
                     .anyMatch(file -> file.getName().contains(uuid));
 
             if (exists) {
-                final File temporaryWavfileForUuid = new File(sourceDir, uuidWavFile);
-                CommandLine cmdLine = new CommandLine(rhubarbToolDir + "/rhubarb");
-
-                final File jsonDestinationDir = new File(destDir);
-                if (!jsonDestinationDir.exists()) {
-                    jsonDestinationDir.mkdirs();
-                }
-
-                HashMap substitionMapToBuild = new HashMap();
-                if (optionalTextWavRepresents != null) {
-                    final File textFileThatRepresentsWav = new File(sourceDir, String.format("%s.txt", uuid));
-                    final Path pathToTextRepresentingWav = Paths.get(textFileThatRepresentsWav.toURI());
-                    Files.write(pathToTextRepresentingWav, optionalTextWavRepresents.getBytes(StandardCharsets.UTF_8));
-                    cmdLine.addArgument("-d");
-                    cmdLine.addArgument(String.format("${%s}", TEMPORARY_TEXT_FILE_REPRESENTING_WAV));
-                    substitionMapToBuild.put(TEMPORARY_TEXT_FILE_REPRESENTING_WAV, textFileThatRepresentsWav);
-                }
-                cmdLine.addArgument("-f");
-                cmdLine.addArgument("json");
-                cmdLine.addArgument(String.format("${%s}", TEMPORARY_WAVFILE_FOR_UUID));
-                cmdLine.addArgument("--machineReadable");
-                cmdLine.addArgument("-o");
-                final String absoluteDestination = new File(jsonDestinationDir, String.format("%s.json", uuid)).getAbsolutePath();
-                cmdLine.addArgument(absoluteDestination);
-
-                substitionMapToBuild.put(TEMPORARY_WAVFILE_FOR_UUID, temporaryWavfileForUuid);
-                cmdLine.setSubstitutionMap(substitionMapToBuild);
-
-                final DefaultExecutor executor = new DefaultExecutor();
-
-                final ExecuteWatchdog watchdog = new ExecuteWatchdog(FOUR_MINUTES);
-                executor.setWatchdog(watchdog);
-
-                final PipedOutputStream processOutputStream = new PipedOutputStream();
-                final PipedInputStream pipedInputStream = new PipedInputStream(processOutputStream);
-                final PumpStreamHandler streamHandler = new PumpStreamHandler(processOutputStream);
-                executor.setStreamHandler(streamHandler);
-                CountDownLatch latch = new CountDownLatch(1);
                 try {
+                    final File temporaryWavfileForUuid = new File(sourceDir, uuidWavFile);
+                    CommandLine cmdLine = new CommandLine(rhubarbToolDir + "/rhubarb");
+
+                    final File jsonDestinationDir = new File(destDir);
+                    if (!jsonDestinationDir.exists()) {
+                        jsonDestinationDir.mkdirs();
+                    }
+
+                    HashMap substitionMapToBuild = new HashMap();
+                    if (optionalTextWavRepresents != null) {
+                        final File textFileThatRepresentsWav = new File(sourceDir, String.format("%s.txt", uuid));
+                        final Path pathToTextRepresentingWav = Paths.get(textFileThatRepresentsWav.toURI());
+                        Files.write(pathToTextRepresentingWav, optionalTextWavRepresents.getBytes(StandardCharsets.UTF_8));
+                        cmdLine.addArgument("-d");
+                        cmdLine.addArgument(String.format("${%s}", TEMPORARY_TEXT_FILE_REPRESENTING_WAV));
+                        substitionMapToBuild.put(TEMPORARY_TEXT_FILE_REPRESENTING_WAV, textFileThatRepresentsWav);
+                    }
+                    cmdLine.addArgument("-f");
+                    cmdLine.addArgument("json");
+                    cmdLine.addArgument(String.format("${%s}", TEMPORARY_WAVFILE_FOR_UUID));
+                    cmdLine.addArgument("--machineReadable");
+                    cmdLine.addArgument("-o");
+                    final String absoluteDestination = new File(jsonDestinationDir, String.format("%s.json", uuid)).getAbsolutePath();
+                    cmdLine.addArgument(absoluteDestination);
+
+                    substitionMapToBuild.put(TEMPORARY_WAVFILE_FOR_UUID, temporaryWavfileForUuid);
+                    cmdLine.setSubstitutionMap(substitionMapToBuild);
+
+                    final DefaultExecutor executor = new DefaultExecutor();
+
+                    final ExecuteWatchdog watchdog = new ExecuteWatchdog(FOUR_MINUTES);
+                    executor.setWatchdog(watchdog);
+
+                    final PipedOutputStream processOutputStream = new PipedOutputStream();
+                    final PipedInputStream pipedInputStream = new PipedInputStream(processOutputStream);
+                    final PumpStreamHandler streamHandler = new PumpStreamHandler(processOutputStream);
+                    executor.setStreamHandler(streamHandler);
+                    CountDownLatch latch = new CountDownLatch(1);
                     new Thread(() -> {
                         try (final InputStreamReader in = new InputStreamReader(pipedInputStream);
-                             final BufferedReader reader = new BufferedReader(in)) {
+                            final BufferedReader reader = new BufferedReader(in)) {
                             String line;
                             while ((line = reader.readLine()) != null) {
-                                emitter.onNext(line);
+                                emitter.emit(line);
                             }
                             latch.countDown();
                         } catch (IOException e) {
@@ -112,14 +115,27 @@ public class RhubarbServiceImpl implements RhubarbService {
                         }
                     }).start();
 
-                    executor.execute(cmdLine);
-                } catch (ExecuteException e) {
-                    emitter.onError(e);
-                    return;
+                    try {
+                        executor.execute(cmdLine);
+                    } catch (ExecuteException e) {
+                        emitter.fail(e);
+                        return;
+                    } catch (Exception e) {
+                        emitter.fail(e);
+                        return;
+                    }
+                    try {
+                        latch.await();
+                        processOutputStream.close();
+                        emitter.complete();
+                    } catch (Exception e) {
+                        emitter.fail(e);
+                    }
+                } catch (Exception e) {
+                    emitter.fail(e);
                 }
-                latch.await();
-                processOutputStream.close();
-                emitter.onComplete();
+            } else {
+                emitter.fail(new RuntimeException(String.format("Could not find wav file for uuid %s in %s", uuid, sourceDir)));
             }
         });
     }

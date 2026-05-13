@@ -1,10 +1,10 @@
 package com.franzzle.tooling.lipsync.api.util;
 
-import org.springframework.stereotype.Component;
+import jakarta.enterprise.context.ApplicationScoped;
 
 import java.io.File;
 
-@Component
+@ApplicationScoped
 public class FileUtilities {
     public String getFileNameWithoutExtension(String filePath) {
         File file = new File(filePath);

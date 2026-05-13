@@ -1,14 +1,15 @@
 package com.franzzle.tooling.lipsync.api.service;
 
 import com.franzzle.tooling.lipsync.api.model.Convertables;
-import org.springframework.core.io.Resource;
+
+import java.nio.file.Path;
 
 public interface ConvertedService {
     Convertables listConverted();
 
-    Resource getResultingLipSyncOutput(String uuid);
+    Path getResultingLipSyncOutput(String uuid);
 
-    Resource getResultingWavInput(String uuid);
+    Path getResultingWavInput(String uuid);
 
     void deleteResourcesForUuid(String uuid);
 

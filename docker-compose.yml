@@ -1,14 +1,14 @@
 version: '3.0'
 services:
   lipsync:
-    image: "lipsync-flux-api-arm:0.1.1"
+    image: "lipsync-conversion-api:0.1.1"
     environment:
       WAV_STORAGE_DIR: /output/lipsyncwavs
       JSON_STORAGE_DIR: /output/lipsyncjsons
-      APP_RHUBARB_DIR: /rhubarb/Rhubarb-Lip-Sync-1.14.0-macOS
+      APP_RHUBARB_DIR: /rhubarb/Rhubarb-Lip-Sync-1.13.0-Linux
       JAVA_TOOL_OPTIONS: "-agentlib:jdwp=transport=dt_socket,address=*:5180,server=y,suspend=n"
     ports:
-      - "9180:9180"
+      - "9280:9280"
       - "5180:5180"
     volumes:
       - lipsyncwavs:/output

@@ -1,18 +1,9 @@
 package com.franzzle.tooling.lipsync.api.service;
 
 import com.franzzle.tooling.lipsync.api.service.model.RhubarbDTO;
-import io.reactivex.Observable;
-
-import java.io.IOException;
+import io.smallrye.mutiny.Multi;
 
 public interface RhubarbService {
-    /**
-     * Returns an observable that emits the progress of the lipsync process when subscribed.
-     *
-     * @param rhubarbDTO that is used to look up the wav and lipsync text
-     * @return an observable that emits the progress of the lipsync process when subscribed
-     * @throws IOException
-     */
-    Observable<String> wavTolipSync(RhubarbDTO rhubarbDTO);
+    Multi<String> wavTolipSync(RhubarbDTO rhubarbDTO);
 
 }

@@ -1,46 +1,45 @@
 package com.franzzle.tooling.lipsync.api.openapi;
 
+import com.franzzle.tooling.lipsync.api.client.SpeechRecognitionClient;
 import com.franzzle.tooling.lipsync.api.service.ConvertedService;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.Resource;
-import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.MultipartBodyBuilder;
-import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.client.RestTemplate;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.core.Response;
+import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.tags.Tag;
+import org.eclipse.microprofile.rest.client.inject.RestClient;
 
-@RestController
+@Path("/asr")
+@ApplicationScoped
+@Tag(name = "transcribing", description = "Handles transcribing")
 public class SpeechRecognitionApiImpl {
-    @Autowired
-    private ConvertedService convertedService;
-    @Value("${speech.recognition.api.url}")
-    private String speechRecognitionApiUrl;
+    @Inject
+    ConvertedService convertedService;
 
-    public ResponseEntity<String> transcribeAudio(String uuid) {
+    @Inject
+    @RestClient
+    SpeechRecognitionClient speechRecognitionClient;
+
+    @POST
+    @Path("/transcribe/{uuid}")
+    @Operation(summary = "Transcribe")
+    public Response transcribeAudio(@PathParam("uuid") String uuid) {
         try {
-            Resource audioResource = convertedService.getResultingWavInput(String.format("%s.wav", uuid));
-
-            MultipartBodyBuilder bodyBuilder = new MultipartBodyBuilder();
-            bodyBuilder.part("audio_file", audioResource)
-                    .header("Content-Type", "audio/x-wav");
-
-            RestTemplate restTemplate = new RestTemplate();
-
-            // Make a POST request to the external API
-            ResponseEntity<String> response = restTemplate.postForEntity(
-                    speechRecognitionApiUrl + "?task=transcribe&language=en&encode=true&output=txt",
-                    bodyBuilder.build(),
-                    String.class
+            String response = speechRecognitionClient.transcribe(
+                    convertedService.getResultingWavInput(String.format("%s.wav", uuid)).toFile(),
+                    "transcribe",
+                    "en",
+                    true,
+                    "txt"
             );
-
-            // Implement your logic to process the JSON resource if needed
-            // ...
-            System.out.println(response.getBody());
-
-            return ResponseEntity.ok(response.getBody());
+            return Response.ok(response).build();
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.badRequest().body("Error processing the request.");
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity("Error processing the request.")
+                    .build();
         }
     }
 }

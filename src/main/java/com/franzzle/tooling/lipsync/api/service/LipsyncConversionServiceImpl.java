@@ -5,61 +5,61 @@ import com.franzzle.tooling.lipsync.api.service.model.RhubarbDTO;
 import com.franzzle.tooling.lipsync.api.sink.SinkWrapperRegistry;
 import com.franzzle.tooling.lipsync.api.util.ProgressLineParser;
 import com.franzzle.tooling.lipsync.api.validator.ValidUuid;
-import io.reactivex.Observable;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
-import org.springframework.validation.annotation.Validated;
+import io.smallrye.mutiny.subscription.Cancellable;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import jakarta.validation.executable.ValidateOnExecution;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
-@Service
-@Validated
+@ApplicationScoped
+@ValidateOnExecution
 public class LipsyncConversionServiceImpl implements LipsyncConversionService {
-    @Autowired
-    private RhubarbService rhubarbService;
+    @Inject
+    RhubarbService rhubarbService;
 
-    @Autowired
-    private ProgressLineParser progressLineParser;
+    @Inject
+    ProgressLineParser progressLineParser;
 
-    @Autowired
-    private SinkWrapperRegistry sinkWrapperRegistry;
+    @Inject
+    SinkWrapperRegistry sinkWrapperRegistry;
 
-    @Value("${wav.storage.dir:#{systemProperties['java.io.tmpdir']}/wavStorageDir}")
-    private String wavInputDir;
+    @ConfigProperty(name = "wav.storage.dir", defaultValue = "${java.io.tmpdir}/wavStorageDir")
+    String wavInputDir;
 
-    @Value("${lipsync.storage.dir:#{systemProperties['java.io.tmpdir']}/jsonStorageDir}")
-    private String jsonOutputDir;
+    @ConfigProperty(name = "lipsync.storage.dir", defaultValue = "${java.io.tmpdir}/jsonStorageDir")
+    String jsonOutputDir;
 
 
     @Override
-    public Void convert(@ValidUuid String uuid) {
+    public void convert(@ValidUuid String uuid) {
         final RhubarbDTO rhubarbDTO = new RhubarbDTO();
         rhubarbDTO.setSourceUuid(uuid);
         rhubarbDTO.setSourceInputPath(wavInputDir);
         rhubarbDTO.setDestinationOuputPath(jsonOutputDir);
 
-        final Observable<String> rhubarbService = this.rhubarbService.wavTolipSync(rhubarbDTO);
-        rhubarbService.subscribe(
+        final Cancellable cancellable = this.rhubarbService.wavTolipSync(rhubarbDTO).subscribe().with(
                 progressStatusLine -> {
                     System.out.println(progressStatusLine);
                     final ProgressLine progressLine = progressLineParser.parse(progressStatusLine);
-                    if (progressLine.getType().equals("progress") && progressLine.getValue() != null) {
-                        sinkWrapperRegistry.getSink(uuid).getSink().emitNext(progressLine.getValue(), (signalType, emitResult) -> false);
+                    if ("progress".equals(progressLine.getType()) && progressLine.getValue() != null) {
+                        sinkWrapperRegistry.getOrCreateSink(uuid).emit(progressLine.getValue().toString());
                     }
-                    if (progressLine.getType().equals("success")) {
-                        sinkWrapperRegistry.getSink(uuid).getSink().emitNext(1, (signalType, emitResult) -> false);
+                    if ("success".equals(progressLine.getType())) {
+                        sinkWrapperRegistry.getOrCreateSink(uuid).emit("1.0");
                     }
 
                 },
                 throwable -> {
-                    sinkWrapperRegistry.getSink(uuid).getSink().emitError(throwable, (signalType, emitResult) -> true);
+                    sinkWrapperRegistry.getOrCreateSink(uuid).fail(throwable);
                     sinkWrapperRegistry.removeSink(uuid);
                 },
                 () -> {
-                    sinkWrapperRegistry.getSink(uuid).getSink().emitComplete((signalType, emitResult) -> false);
+                    sinkWrapperRegistry.getOrCreateSink(uuid).complete();
                     sinkWrapperRegistry.removeSink(uuid);
                 });
-
-        return null;
+        if (cancellable == null) {
+            throw new IllegalStateException("Unable to subscribe to Rhubarb process");
+        }
     }
 
 }

@@ -4,59 +4,71 @@ import com.franzzle.tooling.lipsync.api.error.ApiException;
 import com.franzzle.tooling.lipsync.api.error.UuidConversionException;
 import com.franzzle.tooling.lipsync.api.model.Convertable;
 import com.franzzle.tooling.lipsync.api.model.Convertables;
+import com.franzzle.tooling.lipsync.api.service.ConvertedService;
 import com.franzzle.tooling.lipsync.api.service.LipsyncConversionService;
 import com.franzzle.tooling.lipsync.api.sink.SinkWrapperRegistry;
 import com.franzzle.tooling.lipsync.api.util.FileUtilities;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.env.Environment;
-import org.springframework.http.codec.multipart.FilePart;
-import org.springframework.web.bind.annotation.RestController;
-import reactor.core.publisher.Mono;
-import reactor.core.scheduler.Schedulers;
+import com.franzzle.tooling.lipsync.api.validator.ValidUuid;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import jakarta.validation.Valid;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.tags.Tag;
+import org.jboss.resteasy.reactive.RestForm;
+import org.jboss.resteasy.reactive.multipart.FileUpload;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.concurrent.CompletableFuture;
 
-@RestController
-public class ConvertableApiImpl implements ConvertableApi {
+@Path("/conversion")
+@ApplicationScoped
+@Tag(name = "convertable", description = "File upload and management")
+@Produces(MediaType.APPLICATION_JSON)
+public class ConvertableApiImpl {
 
-    @Value("${wav.storage.dir:#{systemProperties['java.io.tmpdir']}/wavStorageDir}")
-    private String storageDir;
+    @ConfigProperty(name = "wav.storage.dir", defaultValue = "${java.io.tmpdir}/wavStorageDir")
+    String storageDir;
 
-    @Autowired
-    private Environment environment;
+    @Inject
+    LipsyncConversionService lipsyncConversionService;
 
-    @Autowired
-    private LipsyncConversionService lipsyncConversionService;
+    @Inject
+    FileUtilities fileUtilities;
 
-    @Autowired
-    private FileUtilities fileUtilities;
+    @Inject
+    SinkWrapperRegistry sinkWrapperRegistry;
 
-    @Autowired
-    private SinkWrapperRegistry sinkWrapperRegistry;
+    @Inject
+    ConvertedService convertedService;
 
-    @Override
-    public Mono<Convertable> postFile(Mono<FilePart> filePartMono) {
+    @POST
+    @Consumes(MediaType.MULTIPART_FORM_DATA)
+    @Operation(summary = "Upload a .wav file")
+    public Convertable postFile(@RestForm("file") FileUpload fileUpload) throws IOException {
         final String uuid = UUID.randomUUID().toString().toUpperCase();
-
         final File wavStorageDir = getWavStorageDir();
-
         final File dest = new File(wavStorageDir, String.format("%s.wav", uuid));
-        return filePartMono
-                .doFirst(() -> System.out.println("Conversion started"))
-                .doOnNext(filePart -> System.out.println(filePart.filename()))
-                .doFinally(signalType -> System.out.println(String.format("Conversion ended")))
-                .flatMap(filePart -> filePart.transferTo(dest))
-                .thenReturn(new Convertable(uuid));
+        Files.copy(fileUpload.uploadedFile(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        return new Convertable(uuid);
     }
 
     private File getWavStorageDir() {
         final File wavStorageDir = new File(storageDir);
-        if(!environment.containsProperty("wav.storage.dir")){
-            System.out.println(String.format("Setting default DIR : %s", storageDir));
-        }
         if(!wavStorageDir.exists()) {
             boolean mkdirs = wavStorageDir.mkdirs();
             if(!mkdirs){
@@ -67,22 +79,21 @@ public class ConvertableApiImpl implements ConvertableApi {
     }
 
 
-    @Override
-    public void deleteLipsyncArtifacts(String uuid) {
-//        checkIfFileExists(uuid);
-//        conversionService.convert(uuid);
-
+    @DELETE
+    @Path("/{uuid}")
+    @Operation(summary = "Remove lipsync artifacts, wav and json")
+    public void deleteLipsyncArtifacts(@Valid @ValidUuid @PathParam("uuid") String uuid) {
+        convertedService.deleteResourcesForUuid(uuid);
     }
 
 
-    @Override
-    public Convertable putConversion(String uuid) {
+    @PUT
+    @Path("/{uuid}")
+    @Operation(summary = "Start the conversion")
+    public Convertable putConversion(@Valid @ValidUuid @PathParam("uuid") String uuid) {
         checkIfFileExists(uuid);
-        sinkWrapperRegistry.addSink(uuid);
-
-        Mono.fromCallable(() -> lipsyncConversionService.convert(uuid))
-                .publishOn(Schedulers.elastic())
-                .subscribe();
+        sinkWrapperRegistry.getOrCreateSink(uuid);
+        CompletableFuture.runAsync(() -> lipsyncConversionService.convert(uuid));
 
         return new Convertable(uuid);
     }
@@ -110,9 +121,10 @@ public class ConvertableApiImpl implements ConvertableApi {
         }
     }
 
-    @Override
-    public Mono<Convertables> list() {
-        return Mono.just(getConvertables());
+    @GET
+    @Operation(summary = "Get a list of convertables")
+    public Convertables list() {
+        return getConvertables();
     }
 
     private Convertables getConvertables() {
