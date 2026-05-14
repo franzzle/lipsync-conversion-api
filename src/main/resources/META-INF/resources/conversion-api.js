@@ -2,17 +2,28 @@
 const endpoint = '/conversion';
 
 // POST request to send .wav file to conversion endpoint
-async function sendWavFile(wavFile) {
+async function sendWavFile(wavFile, uuid) {
+    const uploadUuid = uuid || getUuidFromWavFilename(wavFile.name);
     const formData = new FormData();
     formData.append('file', wavFile);
 
-    const response = await fetch(endpoint, {
+    let uploadEndpoint = endpoint;
+    if (uploadUuid) {
+        uploadEndpoint = `${endpoint}/${uploadUuid}`;
+    }
+
+    const response = await fetch(uploadEndpoint, {
         method: 'POST',
         body: formData
     });
 
     const json = await response.json();
     return json.uuid;
+}
+
+function getUuidFromWavFilename(filename) {
+    const match = filename.match(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\.wav$/i);
+    return match ? match[1] : null;
 }
 
 // PUT request to update conversion with uuid
@@ -44,5 +55,3 @@ async function listenForEvents(uuid) {
         }
     };
 }
-
-

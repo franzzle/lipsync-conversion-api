@@ -61,12 +61,35 @@ public class ConvertableApiImpl {
     @Consumes(MediaType.MULTIPART_FORM_DATA)
     @Operation(summary = "Upload a .wav file")
     @Blocking
-    public Convertable postFile(@RestForm("file") FileUpload fileUpload) throws IOException {
-        final String uuid = UUID.randomUUID().toString().toUpperCase();
+    public Convertable postFile(@RestForm("file") FileUpload fileUpload,
+                                @RestForm("uuid") String uuid) throws IOException {
+        return storeUploadedFile(fileUpload, resolveUuid(uuid));
+    }
+
+    @POST
+    @Path("/{uuid}")
+    @Consumes(MediaType.MULTIPART_FORM_DATA)
+    @Operation(summary = "Upload a .wav file for an existing UUID")
+    @Blocking
+    public Convertable postFileWithUuid(@RestForm("file") FileUpload fileUpload,
+                                        @Valid @ValidUuid @PathParam("uuid") String uuid) throws IOException {
+        return storeUploadedFile(fileUpload, uuid);
+    }
+
+    private Convertable storeUploadedFile(FileUpload fileUpload, String uuid) throws IOException {
         final File wavStorageDir = getWavStorageDir();
         final File dest = new File(wavStorageDir, String.format("%s.wav", uuid));
         Files.copy(fileUpload.uploadedFile(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING);
         return new Convertable(uuid);
+    }
+
+    private static String resolveUuid(String uuid) {
+        if (uuid == null || uuid.isBlank()) {
+            return UUID.randomUUID().toString().toUpperCase();
+        }
+
+        checkIfUuidIsGenuine(uuid);
+        return uuid;
     }
 
     private File getWavStorageDir() {
