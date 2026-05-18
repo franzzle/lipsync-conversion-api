@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
@@ -87,8 +88,9 @@ public class RhubarbServiceImpl implements RhubarbService {
                     cmdLine.addArgument(String.format("${%s}", TEMPORARY_WAVFILE_FOR_UUID));
                     cmdLine.addArgument("--machineReadable");
                     cmdLine.addArgument("-o");
-                    final String absoluteDestination = new File(jsonDestinationDir, String.format("%s.json", uuid)).getAbsolutePath();
-                    cmdLine.addArgument(absoluteDestination);
+                    final Path finalDestination = new File(jsonDestinationDir, String.format("%s.json", uuid)).toPath();
+                    final Path temporaryDestination = Files.createTempFile(jsonDestinationDir.toPath(), uuid, ".json.tmp");
+                    cmdLine.addArgument(temporaryDestination.toAbsolutePath().toString());
 
                     substitionMapToBuild.put(TEMPORARY_WAVFILE_FOR_UUID, temporaryWavfileForUuid);
                     cmdLine.setSubstitutionMap(substitionMapToBuild);
@@ -108,10 +110,13 @@ public class RhubarbServiceImpl implements RhubarbService {
 
                     try {
                         executor.execute(cmdLine);
+                        Files.move(temporaryDestination, finalDestination, StandardCopyOption.REPLACE_EXISTING);
                     } catch (ExecuteException e) {
+                        Files.deleteIfExists(temporaryDestination);
                         emitter.fail(e);
                         return;
                     } catch (Exception e) {
+                        Files.deleteIfExists(temporaryDestination);
                         emitter.fail(e);
                         return;
                     }

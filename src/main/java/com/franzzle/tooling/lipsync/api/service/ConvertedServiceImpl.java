@@ -64,13 +64,18 @@ public class ConvertedServiceImpl implements ConvertedService {
 
     @Override
     public void deleteResourcesForUuid(String uuid) {
-        final File jsonFile = new File(new File(jsonOutputDir), String.format("%s.json", uuid));
-        if(jsonFile.exists()){
-            jsonFile.delete();
-        }
+        deleteLipSyncOutputForUuid(uuid);
         final File wavFile = new File(wavInputDir, String.format("%s.wav", uuid));
         if(wavFile.exists()){
             wavFile.delete();
+        }
+    }
+
+    @Override
+    public void deleteLipSyncOutputForUuid(String uuid) {
+        final File jsonFile = new File(new File(jsonOutputDir), String.format("%s.json", uuid));
+        if(jsonFile.exists()){
+            jsonFile.delete();
         }
     }
 }

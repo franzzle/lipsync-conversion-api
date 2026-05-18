@@ -60,14 +60,24 @@ public class ConvertedApiImpl {
     }
 
     private Response getResourceLipsyncResponseEntity(String uuidFilename) throws IOException {
-        return Response.ok(Files.readAllBytes(convertedService.getResultingLipSyncOutput(uuidFilename)))
+        final var lipsyncOutput = convertedService.getResultingLipSyncOutput(uuidFilename);
+        if (Files.notExists(lipsyncOutput)) {
+            return Response.status(Response.Status.NOT_FOUND).build();
+        }
+
+        return Response.ok(Files.readAllBytes(lipsyncOutput))
                 .type(MediaType.APPLICATION_JSON)
                 .header("Content-Disposition", String.format("attachment; filename=%s", uuidFilename))
                 .build();
     }
 
     private Response getResourceWaveFileResponseEntity(String uuidFilename) throws IOException {
-        return Response.ok(Files.readAllBytes(convertedService.getResultingWavInput(uuidFilename)))
+        final var wavInput = convertedService.getResultingWavInput(uuidFilename);
+        if (Files.notExists(wavInput)) {
+            return Response.status(Response.Status.NOT_FOUND).build();
+        }
+
+        return Response.ok(Files.readAllBytes(wavInput))
                 .type(MediaType.APPLICATION_OCTET_STREAM)
                 .header("Content-Disposition", String.format("attachment; filename=%s", uuidFilename))
                 .build();

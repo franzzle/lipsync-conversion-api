@@ -13,4 +13,6 @@ public interface ConvertedService {
 
     void deleteResourcesForUuid(String uuid);
 
+    void deleteLipSyncOutputForUuid(String uuid);
+
 }

@@ -78,8 +78,15 @@ public class ConvertableApiImpl {
 
     private Convertable storeUploadedFile(FileUpload fileUpload, String uuid) throws IOException {
         final File wavStorageDir = getWavStorageDir();
-        final File dest = new File(wavStorageDir, String.format("%s.wav", uuid));
-        Files.copy(fileUpload.uploadedFile(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        final var dest = new File(wavStorageDir, String.format("%s.wav", uuid)).toPath();
+        final var temporaryUpload = Files.createTempFile(wavStorageDir.toPath(), uuid, ".wav");
+        try {
+            Files.copy(fileUpload.uploadedFile(), temporaryUpload, StandardCopyOption.REPLACE_EXISTING);
+            convertedService.deleteLipSyncOutputForUuid(uuid);
+            Files.move(temporaryUpload, dest, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(temporaryUpload);
+        }
         return new Convertable(uuid);
     }
 
